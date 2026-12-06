@@ -106,3 +106,19 @@ test("totals unrealized adds up when a token has no price", () => {
   near(rows.find((row) => row.mint === "A").unrealized, 0.1);
   assert.equal(rows.find((row) => row.mint === "B").unrealized, null);
 });
+
+test("break-even tokens with floating-point dust are not wins and never format as -0.000", async () => {
+  const { sol } = await import("../lib/format.js");
+
+  const a = computePnl([buy("A", 300, 0.3), sell("A", 100, 0.1), sell("A", 200, 0.2)]);
+  assert.equal(a.rows[0].realized, 0);
+  assert.equal(a.totals.wins, 0);
+  assert.equal(a.totals.winRate, 0);
+
+  const b = computePnl([buy("B", 100, 0.1), sell("B", 30, 0.03), sell("B", 70, 0.07)]);
+  assert.equal(b.rows[0].realized, 0);
+  assert.equal(b.totals.wins, 0);
+  assert.equal(b.totals.winRate, 0);
+  assert.equal(sol(b.rows[0].realized), "+0.000");
+  assert.equal(sol(-1.39e-17), "+0.000");
+});
