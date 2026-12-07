@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { computePnl, spanOf } from "../lib/pnl.js";
+import { computePnl, spanOf, toCsv } from "../lib/pnl.js";
 
 let clock = 0;
 const buy = (mint, tokens, solSpent) => ({ type: "buy", mint, tokenAmount: tokens, quote: "SOL", quoteAmount: solSpent, time: ++clock, fee: 0.00001 });
@@ -98,6 +98,18 @@ test("spanOf uses the oldest and newest signatures that have a blockTime", () =>
   assert.equal(spanOf([{ blockTime: null }, { blockTime: null }]), null);
 });
 
+test("toCsv prints a header plus one line per token, with nulls empty and commas quoted", () => {
+  // A: sold before any buy, so the sale is unmatched and ROI is null; the later buy stays open, unpriced.
+  // B: a plain round trip, bought for 2 and sold for 3.
+  const { rows } = computePnl([sell("A", 100, 5), buy("A", 100, 1), buy("B", 10, 2), sell("B", 10, 3)]);
+  rows.find((r) => r.mint === "A").symbol = "FOO,BAR";
+  rows.find((r) => r.mint === "B").symbol = "BEE";
+  const lines = toCsv(rows).split("\n");
+  assert.equal(lines.length, 3);
+  assert.equal(lines[0], "mint,symbol,buys,sells,spent,received,realized,roi,unmatched,open,openCost,openValue,unrealized");
+  assert.equal(lines[1], "B,BEE,1,1,2,3,1,50,0,0,0,0,0");
+  assert.equal(lines[2], 'A,"FOO,BAR",1,1,1,5,0,,5,100,1,,');
+});
 test("totals unrealized adds up when a token has no price", () => {
   const { rows, totals } = computePnl([buy("A", 100, 1), buy("B", 100, 2)], { prices: new Map([["A", 0.011]]) });
   near(totals.openCost, 3);

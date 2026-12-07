@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { c, footer, getTx, isAddress, main, parseArgs, rpc, short, table, pad } from "../lib/core.js";
 import { parseWalletTx, solUsd, tokenInfo } from "../lib/swaps.js";
-import { computePnl, spanOf } from "../lib/pnl.js";
+import { computePnl, spanOf, toCsv } from "../lib/pnl.js";
 import { sol, usdOf } from "../lib/format.js";
 
 const HELP = `solana-pnl-tracker: profit and loss for any Solana wallet, in SOL
@@ -13,6 +13,7 @@ Options:
   --txs <n>       Recent transactions to read, 10 to 1000 (default 100)
   --top <n>       Tokens to list (default 20)
   --json          Print the full result as JSON
+  --csv           Print the per-token table as CSV
   --help          Show this help
 
 Environment:
@@ -23,7 +24,7 @@ Environment:
 const tint = (n, text) => (n === null || n === undefined ? text : n > 0.0005 ? c.green(text) : n < -0.0005 ? c.red(text) : text);
 
 main(async () => {
-  const args = parseArgs(process.argv.slice(2), { booleans: ["json", "help"] });
+  const args = parseArgs(process.argv.slice(2), { booleans: ["json", "csv", "help"] });
   const wallet = args._[0];
   if (args.help || !wallet) { console.log(HELP); process.exit(args.help ? 0 : 1); }
   if (!isAddress(wallet)) throw new Error(`"${wallet}" is not a Solana address.`);
@@ -34,7 +35,7 @@ main(async () => {
     }
   }
   const want = Math.max(10, Math.min(1000, Number(args.txs) || 100));
-  const tty = process.stderr.isTTY && !args.json;
+  const tty = process.stderr.isTTY && !args.json && !args.csv;
 
   const sigs = (await rpc("getSignaturesForAddress", [wallet, { limit: want }])).filter((s) => !s.err);
   if (!sigs.length) throw new Error("This wallet has no successful transactions.");
@@ -58,6 +59,7 @@ main(async () => {
   const span = spanOf(sigs);
 
   if (args.json) { console.log(JSON.stringify({ wallet, transactions: sigs.length, unreadable, span, solUsd: solPrice, ...result }, null, 2)); return; }
+  if (args.csv) { console.log(toCsv(result.rows)); return; }
 
   const t = result.totals;
   const day = (ms) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
