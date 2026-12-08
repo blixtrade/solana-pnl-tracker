@@ -69,6 +69,7 @@ main(async () => {
   console.log(`  ${pad("Realized (cash)", 22)} ${tint(t.realized, c.bold(sol(t.realized) + " SOL"))}${usd ? c.dim(usd) : ""}`);
   console.log(`  ${pad("Open positions", 22)} cost ${t.openCost.toFixed(3)} SOL, worth ${t.openValue.toFixed(3)} SOL now (${tint(t.unrealized, sol(t.unrealized) + " SOL")} on paper)`);
   if (t.unpriced) console.log(c.dim(`  ${pad("", 22)} ${t.unpriced} open position${t.unpriced > 1 ? "s have" : " has"} no price and count as zero.`));
+  if (t.transferredOutCost > 0) console.log(c.dim(`  ${pad("", 22)} Transferred out cost: ${t.transferredOutCost.toFixed(3)} SOL`));
   console.log(`  ${pad("Win rate", 22)} ${t.winRate === null ? "-" : `${t.winRate.toFixed(0)}% (${t.wins} of ${t.closed} tokens sold at a profit)`}`);
   console.log(`  ${pad("Bought / sold", 22)} ${t.spent.toFixed(3)} SOL in, ${t.received.toFixed(3)} SOL out`);
   console.log(`  ${pad("Network fees", 22)} ${t.fees.toFixed(4)} SOL`);
