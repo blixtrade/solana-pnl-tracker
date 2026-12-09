@@ -5,6 +5,7 @@ import { computePnl, spanOf } from "../lib/pnl.js";
 let clock = 0;
 const buy = (mint, tokens, solSpent) => ({ type: "buy", mint, tokenAmount: tokens, quote: "SOL", quoteAmount: solSpent, time: ++clock, fee: 0.00001 });
 const sell = (mint, tokens, solGot) => ({ type: "sell", mint, tokenAmount: tokens, quote: "SOL", quoteAmount: solGot, time: ++clock, fee: 0.00001 });
+const transferOut = (mint, tokens) => ({ type: "transfer_out", mint, tokenAmount: tokens, time: ++clock, fee: 0.00001 });
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
 
 test("a full round trip books realized profit and nothing open", () => {
@@ -105,4 +106,103 @@ test("totals unrealized adds up when a token has no price", () => {
   near(totals.unrealized, -1.9);
   near(rows.find((row) => row.mint === "A").unrealized, 0.1);
   assert.equal(rows.find((row) => row.mint === "B").unrealized, null);
+});
+
+test("full transfer out removes open position and records transferredOutCost", () => {
+  const { rows, totals } = computePnl([buy("A", 100, 1), transferOut("A", 100)], { prices: new Map([["A", 0.02]]) });
+  assert.equal(rows[0].open, 0);
+  near(rows[0].openValue, 0);
+  near(rows[0].openCost, 0);
+  near(rows[0].unrealized, 0);
+  near(rows[0].transferredOutCost, 1);
+  near(totals.transferredOutCost, 1);
+  near(totals.openCost, 0);
+  near(totals.openValue, 0);
+  near(totals.unrealized, 0);
+});
+
+test("partial transfer after partial sale allocates cost proportionally", () => {
+  const { rows, totals } = computePnl([buy("A", 100, 1), sell("A", 25, 0.5), transferOut("A", 25)]);
+  assert.equal(rows[0].open, 50);
+  near(rows[0].openCost, 0.5);
+  near(rows[0].transferredOutCost, 0.25);
+  near(rows[0].realized, 0.25);
+  near(totals.transferredOutCost, 0.25);
+});
+
+test("partial transfer without a sale", () => {
+  const { rows, totals } = computePnl([buy("A", 100, 1), transferOut("A", 40)]);
+  assert.equal(rows[0].open, 60);
+  near(rows[0].openCost, 0.6);
+  near(rows[0].transferredOutCost, 0.4);
+  near(totals.transferredOutCost, 0.4);
+});
+
+test("multiple outgoing transfers", () => {
+  const { rows, totals } = computePnl([buy("A", 100, 1), transferOut("A", 20), transferOut("A", 30)]);
+  assert.equal(rows[0].open, 50);
+  near(rows[0].openCost, 0.5);
+  near(rows[0].transferredOutCost, 0.5);
+  near(totals.transferredOutCost, 0.5);
+});
+
+test("no outgoing transfers leaves transferredOutCost at zero", () => {
+  const { rows, totals } = computePnl([buy("A", 100, 1)]);
+  assert.equal(rows[0].open, 100);
+  near(rows[0].openCost, 1);
+  near(rows[0].transferredOutCost, 0);
+  near(totals.transferredOutCost, 0);
+});
+
+test("transfer after complete sale does not create negative holdings or cost", () => {
+  const { rows, totals } = computePnl([buy("A", 100, 1), sell("A", 100, 2), transferOut("A", 50)]);
+  assert.equal(rows[0].open, 0);
+  near(rows[0].openCost, 0);
+  near(rows[0].transferredOutCost, 0);
+  near(totals.transferredOutCost, 0);
+});
+
+test("multiple purchases before transfer out use average cost", () => {
+  const { rows, totals } = computePnl([buy("A", 100, 1), buy("A", 100, 2), transferOut("A", 50)]);
+  assert.equal(rows[0].open, 150);
+  near(rows[0].openCost, 2.25);
+  near(rows[0].transferredOutCost, 0.75);
+  near(totals.transferredOutCost, 0.75);
+});
+
+test("mixed buy, sell, and transfer sequence", () => {
+  const { rows } = computePnl(
+    [buy("A", 100, 1), buy("A", 50, 2), sell("A", 30, 1.2), transferOut("A", 40), buy("A", 20, 1)],
+    { prices: new Map([["A", 0.03]]) },
+  );
+  // After buy 100 (1) + buy 50 (2): held=150, heldCost=3
+  // Sell 30: matched=30, cost=0.6, realized=1.2-0.6=0.6, held=120, heldCost=2.4
+  // Transfer out 40: moved=40, cost=0.8, held=80, heldCost=1.6
+  // Buy 20 (1): held=100, heldCost=2.6
+  assert.equal(rows[0].open, 100);
+  near(rows[0].openCost, 2.6);
+  near(rows[0].transferredOutCost, 0.8);
+  near(rows[0].realized, 0.6);
+  near(rows[0].unrealized, 100 * 0.03 - 2.6);
+});
+
+test("different token positions stay isolated and totals aggregate transferredOutCost", () => {
+  const { rows, totals } = computePnl([buy("A", 100, 1), transferOut("A", 40), buy("B", 100, 2), transferOut("B", 25)]);
+  const rowA = rows.find((r) => r.mint === "A");
+  const rowB = rows.find((r) => r.mint === "B");
+  assert.equal(rowA.open, 60);
+  near(rowA.openCost, 0.6);
+  near(rowA.transferredOutCost, 0.4);
+  assert.equal(rowB.open, 75);
+  near(rowB.openCost, 1.5);
+  near(rowB.transferredOutCost, 0.5);
+  near(totals.transferredOutCost, rowA.transferredOutCost + rowB.transferredOutCost);
+});
+
+test("floating-point precision with fractional quantities and costs", () => {
+  const { rows, totals } = computePnl([buy("A", 0.3, 0.15), transferOut("A", 0.1)]);
+  near(rows[0].open, 0.2);
+  near(rows[0].openCost, 0.1);
+  near(rows[0].transferredOutCost, 0.05);
+  near(totals.transferredOutCost, 0.05);
 });
