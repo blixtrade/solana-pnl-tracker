@@ -41,7 +41,13 @@ main(async () => {
       throw new Error("--top must be a whole number of 1 or more");
     }
   }
-  const want = Math.max(10, Math.min(1000, Number(args.txs) || 100));
+  if (args.txs !== undefined) {
+    const txs = Number(args.txs);
+    if (args.txs === "" || args.txs === true || !Number.isInteger(txs) || txs < 10 || txs > 1000) {
+      throw new Error("--txs must be a whole number between 10 and 1000");
+    }
+  }
+  const want = args.txs === undefined ? 100 : Number(args.txs);
   const tty = process.stderr.isTTY && !args.json && !args.csv;
 
   const sigs = (await rpc("getSignaturesForAddress", [wallet, { limit: want }])).filter((s) => !s.err);

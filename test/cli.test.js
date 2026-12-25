@@ -35,3 +35,11 @@ test("a fractional --top is rejected", () => {
   assert.equal(r.status, 1);
   assert.match(r.stderr + r.stdout, /--top must be a whole number of 1 or more/);
 });
+
+for (const bad of [["abc"], ["0"], ["-5"], ["12.5"], ["1001"], []]) {
+  test(`--txs ${bad[0] ?? "(bare)"} is rejected before any network call`, () => {
+    const r = run(["--txs", ...bad]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr + r.stdout, /--txs must be a whole number between 10 and 1000/);
+  });
+}
