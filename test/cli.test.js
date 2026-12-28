@@ -54,3 +54,14 @@ for (const bad of [["abc"], ["0"], ["-5"], ["12.5"], ["1001"], []]) {
     assert.match(r.stderr + r.stdout, /--txs must be a whole number between 10 and 1000/);
   });
 }
+
+test("rejects invalid or missing sort keys before RPC", () => {
+  for (const args of [["--sort", "foo"], ["--sort"], ["--sort="]]) {
+    const r = spawnSync(process.execPath, [cli, WALLET, ...args], {
+      encoding: "utf8", timeout: 2000,
+      env: { ...process.env, SOLANA_RPC_URL: "http://127.0.0.1:1" },
+    });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /--sort must be realized, roi, spent or open/);
+  }
+});

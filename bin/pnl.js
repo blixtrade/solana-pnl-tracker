@@ -18,6 +18,7 @@ Usage:
 
 Options:
   --txs <n>       Recent transactions to read, 10 to 1000 (default 100)
+  --sort <key>    Descending: realized (default), roi, spent or open (token units)
   --top <n>       Tokens to list (default 20)
   --json          Print the full result as JSON
   --csv           Print the per-token table as CSV
@@ -38,6 +39,9 @@ main(async () => {
   const wallet = args._[0];
   if (args.help || !wallet) { console.log(HELP); process.exit(args.help ? 0 : 1); }
   if (!isAddress(wallet)) throw new Error(`"${wallet}" is not a Solana address.`);
+  if (args.sort !== undefined && !["realized", "roi", "spent", "open"].includes(args.sort)) {
+    throw new Error("--sort must be realized, roi, spent or open");
+  }
   if (args.top !== undefined) {
     const top = Number(args.top);
     if (args.top === "" || args.top === true || !Number.isInteger(top) || top < 1) {
@@ -70,7 +74,7 @@ main(async () => {
   const [info, solPrice] = await Promise.all([tokenInfo(mints), solUsd()]);
   const prices = new Map();
   for (const [mint, t] of info) if (t?.priceUsd && solPrice) prices.set(mint, t.priceUsd / solPrice);
-  const result = computePnl([...trades].reverse(), { prices, solUsd: solPrice });
+  const result = computePnl([...trades].reverse(), { prices, solUsd: solPrice, sort: args.sort });
   for (const r of result.rows) r.symbol = info.get(r.mint)?.symbol || null;
   const span = spanOf(sigs);
 

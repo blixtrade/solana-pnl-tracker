@@ -97,6 +97,7 @@ Usage:
 
 Options:
   --txs <n>       Recent transactions to read, 10 to 1000 (default 100)
+  --sort <key>    Descending: realized (default), roi, spent or open (token units)
   --top <n>       Tokens to list (default 20)
   --json          Print the full result as JSON
   --csv           Print the per-token table as CSV
@@ -106,6 +107,8 @@ Environment:
   SOLANA_RPC_URL  Your own RPC endpoint. The public one reads about one transaction
                   a second, so 100 transactions take about two minutes.
 ```
+
+Use `pnl <wallet> --sort roi --top 5` to list the five highest returns. Missing ROI comes last, even after losses. The `open` key compares unsold token quantities. The “Open now” column shows their value in SOL. JSON and CSV use the same ordering and include every row.
 
 ## How it works
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { computePnl, spanOf, toCsv } from "../lib/pnl.js";
+import { computePnl, sortRows, spanOf, toCsv } from "../lib/pnl.js";
 
 let clock = 0;
 const buy = (mint, tokens, solSpent) => ({ type: "buy", mint, tokenAmount: tokens, quote: "SOL", quoteAmount: solSpent, time: ++clock, fee: 0.00001 });
@@ -245,4 +245,22 @@ test("floating-point precision with fractional quantities and costs", () => {
   near(rows[0].openCost, 0.1);
   near(rows[0].transferredOutCost, 0.05);
   near(totals.transferredOutCost, 0.05);
+});
+
+test("sortRows orders each metric descending without reordering the input", () => {
+  const a = { realized: 0, roi: null, spent: 2, open: 9 };
+  const b = { realized: -1, roi: -20, spent: 5, open: 0 };
+  const c = { realized: 2, roi: 50, spent: 4, open: 1 };
+  const rows = Object.freeze([a, b, c]);
+  assert.deepEqual(sortRows(rows), [c, a, b]);
+  assert.deepEqual(sortRows(rows, "roi"), [c, b, a]);
+  assert.deepEqual(sortRows(rows, "spent"), [b, c, a]);
+  assert.deepEqual(sortRows(rows, "open"), [a, c, b]);
+});
+
+test("sorting by spend changes row order without affecting totals", () => {
+  const trades = [buy("A", 10, 1), buy("B", 5, 2)];
+  const result = computePnl(trades, { sort: "spent" });
+  assert.deepEqual(result.rows.map((r) => r.mint), ["B", "A"]);
+  assert.deepEqual(result.totals, computePnl(trades).totals);
 });
