@@ -8,8 +8,19 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cli = path.join(root, "bin", "pnl.js");
 const WALLET = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
 
-function run(args) {
-  return spawnSync(process.execPath, [cli, WALLET, ...args], { encoding: "utf8" });
+function run(args, options = {}) {
+  return spawnSync(process.execPath, [cli, WALLET, ...args], { encoding: "utf8", ...options });
+}
+
+for (const flags of [["--json", "--csv"], ["--csv", "--json"]]) {
+  test(`${flags.join(" and ")} are rejected before any network call`, () => {
+    const r = run(flags, {
+      env: { ...process.env, SOLANA_RPC_URL: "http://127.0.0.1:1" },
+      timeout: 2000,
+    });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /Pick either --json or --csv, not both\./);
+  });
 }
 
 test("--top 0 is rejected before any network call", () => {

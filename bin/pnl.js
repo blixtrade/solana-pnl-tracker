@@ -32,6 +32,9 @@ const tint = (n, text) => (n === null || n === undefined ? text : n > 0.0005 ? c
 
 main(async () => {
   const args = parseArgs(process.argv.slice(2), { booleans: ["json", "csv", "help"] });
+  if (args.json && args.csv) {
+    throw new Error("Pick either --json or --csv, not both.");
+  }
   const wallet = args._[0];
   if (args.help || !wallet) { console.log(HELP); process.exit(args.help ? 0 : 1); }
   if (!isAddress(wallet)) throw new Error(`"${wallet}" is not a Solana address.`);
