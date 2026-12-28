@@ -53,6 +53,18 @@ test("stablecoin trades convert to SOL, swaps are skipped, transfers do not trad
   assert.equal(totals.skippedSwaps, 1);
 });
 
+test("stablecoin trades are left out when the SOL price is unknown, not booked as free", () => {
+  const trades = [
+    { type: "buy", mint: "A", tokenAmount: 10, quote: "USD", quoteAmount: 150, time: 1 },
+    { type: "sell", mint: "A", tokenAmount: 10, quote: "SOL", quoteAmount: 2, time: 2 },
+  ];
+  const { rows, totals } = computePnl(trades, { solUsd: null });
+  near(totals.realized, 0);
+  assert.equal(totals.winRate, null);
+  assert.equal(totals.skippedStable, 1);
+  near(rows[0].unmatched, 2);
+});
+
 test("open positions without a price are flagged, and losers lower the win rate", () => {
   const { totals, rows } = computePnl([buy("A", 10, 1), sell("A", 10, 0.2), buy("B", 10, 1), sell("B", 10, 2), buy("C", 10, 1)]);
   assert.equal(totals.winRate, 50);

@@ -107,8 +107,9 @@ main(async () => {
   if (result.rows.length > top) console.log(c.dim(`… and ${result.rows.length - top} more tokens (use --top).`));
   const notes = [];
   if (t.skippedSwaps) notes.push(`${t.skippedSwaps} token-for-token swaps were left out`);
+  if (t.skippedStable) notes.push(`${t.skippedStable} stablecoin trade${t.skippedStable > 1 ? "s were" : " was"} left out because the SOL price could not be fetched`);
   if (unreadable) notes.push(`${unreadable} transactions could not be read`);
-  notes.push("stablecoin trades are converted at the current SOL price");
+  if (!t.skippedStable) notes.push("stablecoin trades are converted at the current SOL price");
   console.log(c.dim(`\nAll amounts in SOL. Only the ${sigs.length} most recent transactions are counted; ${notes.join("; ")}.`));
   footer("/solana-pnl-tracker", "Full-history PnL for any wallet, realized vs open vs sellable");
 });
